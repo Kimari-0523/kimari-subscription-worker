@@ -7,6 +7,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node --check worker.js",
-    "test": "node --test tests/worker.test.mjs"
+    "test": "node --test tests/worker.test.mjs tests/api-deployment.test.mjs"
   }
 }

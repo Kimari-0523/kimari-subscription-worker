@@ -37,6 +37,8 @@ node scripts/preview.mjs
 
 ## 快速部署
 
+`api1.kimari.top`、`api2.kimari.top` 和 `api3.kimari.top` 的独立配置及逐个发布步骤见 [API 实例部署](docs/api-deployment.md)。
+
 1. 在 Cloudflare 创建 Worker，例如 `kimari-sub5`。
 2. 编辑代码，用本项目 `worker.js` 的全部内容替换默认代码，点击部署。
 3. 创建独立 KV 命名空间，例如 `sub5-kimari-config`。

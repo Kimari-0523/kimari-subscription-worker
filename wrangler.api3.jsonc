@@ -1,0 +1,28 @@
+{
+  "name": "kimari-api3",
+  "main": ".wrangler/kimari-api/worker.js",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "api3.kimari.top",
+      "custom_domain": true
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CONFIG",
+      "id": "4be489b2ad274b828f3d4da23dbf8813"
+    }
+  ],
+  "secrets": {
+    "required": [
+      "MANAGEMENT_KEY",
+      "SUBSCRIPTION_KEY"
+    ]
+  },
+  "build": {
+    "command": "node scripts/build.mjs --api-worker"
+  }
+}

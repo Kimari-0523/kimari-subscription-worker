@@ -84,6 +84,43 @@ function call(
     },
   );
 }
+test("management HTML is served only after signing in", async () => {
+  const env = { CONFIG: store(), MANAGEMENT_KEY: "test-key", SUBSCRIPTION_KEY: "test-token" };
+  const entry = "https://example.com/YOUR_ENTRY_PATH";
+  const get = (cookie) => worker.fetch(new Request(entry, {
+    headers: cookie ? { cookie } : {},
+  }), env);
+  const submit = (key, origin = "https://example.com") => worker.fetch(new Request(entry, {
+    method: "POST",
+    headers: { origin },
+    body: new URLSearchParams({ key }),
+  }), env);
+
+  const signedOut = await get();
+  assert.equal(signedOut.status, 200);
+  assert.equal(signedOut.headers.get("cache-control"), "no-store");
+  const html = await signedOut.text();
+  assert.match(html, /<input type="password"/);
+  assert.match(html, /<button type="submit">确定<\/button>/);
+  assert.doesNotMatch(html, /id="app"|固定订阅地址|<script/);
+  assert.doesNotMatch(await (await get("kimari_session=forged")).text(), /id="app"/);
+
+  const denied = await submit("bad-key");
+  assert.equal(denied.status, 401);
+  assert.equal(denied.headers.get("set-cookie"), null);
+  assert.match(await denied.text(), /密码不正确/);
+  assert.equal((await submit("test-key", "https://elsewhere.example")).status, 403);
+
+  const signedIn = await submit("test-key");
+  assert.equal(signedIn.status, 303);
+  assert.equal(signedIn.headers.get("location"), "/YOUR_ENTRY_PATH");
+  const session = signedIn.headers.get("set-cookie");
+  assert.match(session, /HttpOnly; Secure; SameSite=Strict/);
+  const panel = await get(session.split(";")[0]);
+  assert.match(await panel.text(), /id="app"/);
+  assert.doesNotMatch(await (await get()).text(), /id="app"/);
+});
+
 test("persistent imports survive save/reopen and are exported in fixed subscription", async () => {
   const CONFIG = store();
   let response = await call("api/config", { method: "POST", body: base, CONFIG });
