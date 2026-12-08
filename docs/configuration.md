@@ -11,22 +11,16 @@
 在 `src/backend.js` 中搜索以下参数声明，修改后运行 `node scripts/build.mjs`。也可直接修改生成的 `worker.js`，但下次构建会覆盖直接修改：
 
 ```js
-var gs = "YOUR_MANAGEMENT_KEY",
-    Nn = "YOUR_SUBSCRIPTION_KEY";
+var defaultManagementKey = "YOUR_MANAGEMENT_KEY",
+    defaultSubscriptionKey = "YOUR_SUBSCRIPTION_KEY";
 ```
 
-- `gs` 是管理密钥，用于登录及管理会话。
-- `Nn` 是订阅密钥，用于固定订阅地址的 `token`。
-
-例如可以分别修改为：
-
-```js
-var gs="YOUR_MANAGEMENT_KEY",Nn="YOUR_SUBSCRIPTION_KEY"
-```
+- `defaultManagementKey` 是管理密钥，用于登录及管理会话。
+- `defaultSubscriptionKey` 是订阅密钥，用于固定订阅地址的 `token`。
 
 选择不同的随机字符串，修改后重新部署。直接修改字符串时避免未转义的引号和反斜杠。修改管理密钥会使旧登录会话失效；修改订阅密钥后需要更新客户端订阅地址。
 
-当前单文件版本将密钥写在代码常量中，不会从 Cloudflare 的变量或 Secret 自动读取；仅在控制台新增 Secret 不会改变程序行为。公开仓库应保留示例值，实际密钥不要提交到公开 Git 历史。
+在 Cloudflare Worker 中可添加 `MANAGEMENT_KEY` 和 `SUBSCRIPTION_KEY` 两个运行时 Secret，它们优先于上述代码常量。公开仓库应保留示例值，实际密钥不要提交到公开 Git 历史。
 
 ## KV 数据
 
