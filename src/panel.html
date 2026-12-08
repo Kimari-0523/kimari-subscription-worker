@@ -53,15 +53,6 @@
         </div>
       </header>
       <div id="status" role="status" aria-live="polite" hidden></div>
-      <section id="login" class="card">
-        <h1>打开你的订阅工作台</h1>
-        <p>输入管理密钥，管理订阅来源和分流规则。</p>
-        <form id="loginForm">
-          <label for="key">管理密钥</label
-          ><input id="key" type="password" autocomplete="current-password" required />
-          <div class="actions"><button>进入管理页</button></div>
-        </form>
-      </section>
       <div id="app" hidden>
         <section class="card hero">
           <div class="foot" style="margin: 0 0 18px">
@@ -407,21 +398,11 @@
         renderImports();
         renderGroups();
         $("subscription").value = data.subscription;
-        $("login").hidden = true;
         $("app").hidden = false;
         dirty = false;
         updateSaveState();
       }
       $("fallback").addEventListener("change", renderGroups);
-      $("loginForm").onsubmit = (e) => {
-        e.preventDefault();
-        run(e.submitter, async () => {
-          await api("login", { key: $("key").value });
-          $("key").value = "";
-          await load();
-          $("status").hidden = true;
-        });
-      };
       $("logout").onclick = () =>
         run($("logout"), async () => {
           await api("logout", {});
@@ -613,12 +594,9 @@
           e.returnValue = "";
         }
       });
-      if (location.hash.startsWith("#key=")) {
-        $("key").value = decodeURIComponent(location.hash.slice(5));
-        history.replaceState(null, "", location.pathname);
-      }
       load().catch((e) => {
-        if (e.message !== "请先登录") message(e.message, true);
+        if (e.message === "请先登录") location.reload();
+        else message(e.message, true);
       });
       // EXTRA_SCRIPT
     </script>

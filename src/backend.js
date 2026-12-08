@@ -1,6 +1,6 @@
 // Keep placeholder keys in public source. Never commit production keys.
-var gs = "YOUR_MANAGEMENT_KEY", // Change this to your own management key.
-  Nn = "YOUR_SUBSCRIPTION_KEY", // Change this to your own subscription key.
+var defaultManagementKey = "YOUR_MANAGEMENT_KEY",
+  defaultSubscriptionKey = "YOUR_SUBSCRIPTION_KEY",
   Is = () => ({
     sourceFiles: {},
     imports: [],
@@ -226,17 +226,50 @@ async function bs(s, e, t, n = !1) {
     count: a.proxies.length,
   };
 }
+function loginPanel(invalid = false) {
+  return new Response(`<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>登录</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: white; }
+      form { display: flex; gap: .5rem; padding: 1rem; }
+      input, button { font: inherit; padding: .5rem; }
+      input { min-width: 0; width: 12rem; }
+      input[aria-invalid] { border: 1px solid #b42318; }
+      button { white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <form method="post" action="/YOUR_ENTRY_PATH">
+      <input type="password" name="key" aria-label="密码" autocomplete="current-password"
+        ${invalid ? 'aria-invalid="true" placeholder="密码不正确"' : 'placeholder="密码"'} required />
+      <button type="submit">确定</button>
+    </form>
+  </body>
+</html>`, {
+    status: invalid ? 401 : 200,
+    headers: {
+      ...$t,
+      "Content-Type": "text/html; charset=utf-8",
+      "Referrer-Policy": "same-origin",
+    },
+  });
+}
+
 var ef = {
   async fetch(s, e, t) {
     try {
+      const gs = e.MANAGEMENT_KEY ?? defaultManagementKey;
+      const Nn = e.SUBSCRIPTION_KEY ?? defaultSubscriptionKey;
+      if (!gs || !Nn) return _({ error: "缺少密钥配置" }, 503);
       let n = new URL(s.url),
         i = n.pathname.replace(/\/$/, "");
       if (i !== "/YOUR_ENTRY_PATH" && !i.startsWith("/YOUR_ENTRY_PATH/"))
         return new Response("Not found", { status: 404, headers: $t });
-      if (i === "/YOUR_ENTRY_PATH" && s.method === "GET")
-        return new Response(Sn, { headers: { ...$t, "Content-Type": "text/html; charset=utf-8" } });
-      if (!e.CONFIG) return _({ error: "\u6570\u636E\u5B58\u50A8\u5C1A\u672A\u8FDE\u63A5" }, 503);
-      let o = ys(
+      const authenticated = ys(
         (s.headers.get("cookie") || "")
           .split(";")
           .map((r) => r.trim())
@@ -244,18 +277,34 @@ var ef = {
           ?.slice(15) || "",
         gs,
       );
+      if (i === "/YOUR_ENTRY_PATH" && s.method === "GET") {
+        return authenticated
+          ? new Response(Sn, { headers: { ...$t, "Content-Type": "text/html; charset=utf-8" } })
+          : loginPanel();
+      }
+      if (!e.CONFIG) return _({ error: "\u6570\u636E\u5B58\u50A8\u5C1A\u672A\u8FDE\u63A5" }, 503);
       if (s.method !== "GET" && s.headers.get("origin") !== n.origin)
         return _({ error: "\u8BF7\u6C42\u6765\u6E90\u4E0D\u5339\u914D" }, 403);
-      if (i === "/YOUR_ENTRY_PATH/api/login" && s.method === "POST") {
-        let r = JSON.parse(await Pt(s, 4096));
-        return ys(r.key, gs)
-          ? _({ ok: !0 }, 200, {
-              "Set-Cookie":
-                "kimari_session=" +
-                gs +
-                "; HttpOnly; Secure; SameSite=Strict; Path=/YOUR_ENTRY_PATH; Max-Age=2592000",
+      const formLogin = i === "/YOUR_ENTRY_PATH" && s.method === "POST";
+      if (formLogin || (i === "/YOUR_ENTRY_PATH/api/login" && s.method === "POST")) {
+        const body = await Pt(s, 4096);
+        const key = formLogin ? new URLSearchParams(body).get("key") : JSON.parse(body).key;
+        if (!ys(key, gs)) {
+          return formLogin
+            ? loginPanel(true)
+            : _({ error: "\u7BA1\u7406\u5BC6\u94A5\u4E0D\u6B63\u786E" }, 401);
+        }
+        const headers = {
+          "Set-Cookie":
+            "kimari_session=" + gs +
+            "; HttpOnly; Secure; SameSite=Strict; Path=/YOUR_ENTRY_PATH; Max-Age=2592000",
+        };
+        return formLogin
+          ? new Response(null, {
+              status: 303,
+              headers: { ...$t, ...headers, Location: "/YOUR_ENTRY_PATH" },
             })
-          : _({ error: "\u7BA1\u7406\u5BC6\u94A5\u4E0D\u6B63\u786E" }, 401);
+          : _({ ok: !0 }, 200, headers);
       }
       if (i === "/YOUR_ENTRY_PATH/sub" && s.method === "GET") {
         if (!ys(n.searchParams.get("token") || "", Nn))
@@ -281,7 +330,7 @@ var ef = {
               422,
             );
       }
-      if (!o) return _({ error: "\u8BF7\u5148\u767B\u5F55" }, 401);
+      if (!authenticated) return _({ error: "\u8BF7\u5148\u767B\u5F55" }, 401);
       if (i === "/YOUR_ENTRY_PATH/api/logout" && s.method === "POST")
         return _({ ok: !0 }, 200, {
           "Set-Cookie":
