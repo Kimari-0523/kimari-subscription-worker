@@ -15,9 +15,28 @@ let source = [
   "\nconst Sn=" + JSON.stringify(html) + ";\n",
   await read("src/backend.js"),
 ].join("\n");
+
+function replaceKey(placeholder, value) {
+  const literal = JSON.stringify(placeholder);
+  if (source.split(literal).length !== 2) {
+    throw new Error(`Expected exactly one key placeholder: ${placeholder}`);
+  }
+  source = source.replace(literal, () => JSON.stringify(value));
+}
+
+const apiWorker = process.argv.includes("--api-worker");
+let output = new URL("worker.js", root);
 // Production values are supplied only by Cloudflare's private build environment.
 // Normal builds and tests keep the public placeholders and never contain secrets.
-if (process.env.KIMARI_PRODUCTION_BUILD === "1") {
+if (apiWorker) {
+  // The API instances use Cloudflare Secret bindings at runtime.
+  source = source.replaceAll("/YOUR_ENTRY_PATH", "/kimari");
+  replaceKey("YOUR_MANAGEMENT_KEY", "");
+  replaceKey("YOUR_SUBSCRIPTION_KEY", "");
+  const buildDir = new URL(".wrangler/kimari-api/", root);
+  await fs.mkdir(buildDir, { recursive: true });
+  output = new URL("worker.js", buildDir);
+} else if (process.env.KIMARI_PRODUCTION_BUILD === "1") {
   const entryPath = process.env.KIMARI_ENTRY_PATH;
   const managementKey = process.env.KIMARI_MANAGEMENT_KEY;
   const subscriptionKey = process.env.KIMARI_SUBSCRIPTION_KEY;
@@ -32,12 +51,8 @@ if (process.env.KIMARI_PRODUCTION_BUILD === "1") {
     ["YOUR_MANAGEMENT_KEY", managementKey],
     ["YOUR_SUBSCRIPTION_KEY", subscriptionKey],
   ]) {
-    const literal = JSON.stringify(placeholder);
-    if (source.split(literal).length !== 2) {
-      throw new Error("Expected exactly one production key placeholder");
-    }
-    source = source.replace(literal, () => JSON.stringify(value));
+    replaceKey(placeholder, value);
   }
 }
-await fs.writeFile(new URL("worker.js", root), source);
-console.log("Built self-contained worker.js");
+await fs.writeFile(output, source);
+console.log("Built self-contained " + (apiWorker ? ".wrangler/kimari-api/worker.js" : "worker.js"));
